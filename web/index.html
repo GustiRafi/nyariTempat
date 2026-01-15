@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Nyari Tempat - Direktori Tempat Wisata Yogyakarta. Temukan destinasi wisata terbaik di sekitarmu.">
+  <title>Nyari Tempat - Direktori Wisata Yogyakarta</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body data-page="home">
+  <!-- Navbar -->
+  <nav class="navbar">
+    <div class="container">
+      <a href="/" class="navbar-brand">
+        <div class="logo-icon">🗺️</div>
+        <span>Nyari<span class="text-gradient">Tempat</span></span>
+      </a>
+      <div class="navbar-menu">
+        <a href="/" class="navbar-link active">Home</a>
+        <a href="/nearby.html" class="navbar-link">Terdekat</a>
+        <a href="/category.html?cat=pantai" class="navbar-link">Pantai</a>
+        <a href="/category.html?cat=museum" class="navbar-link">Museum</a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="container">
+      <h1>Temukan <span class="text-gradient">Tempat Wisata</span><br>di Sekitarmu</h1>
+      <p>Jelajahi ratusan destinasi wisata menarik di Yogyakarta. Dari pantai eksotis hingga candi bersejarah.</p>
+      
+      <!-- Search Bar -->
+      <div class="search-container">
+        <form class="search-bar" onsubmit="handleSearch(event)">
+          <input type="text" id="searchInput" placeholder="Cari tempat wisata...">
+          <button type="submit">Cari</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Location Banner -->
+  <section class="container">
+    <div id="locationBanner" class="location-banner">
+      <div class="location-info">
+        <div class="location-icon">📍</div>
+        <div class="location-text">
+          <h4>Aktifkan Lokasi</h4>
+          <p>Izinkan akses lokasi untuk melihat tempat terdekat</p>
+        </div>
+      </div>
+      <button class="btn-enable" onclick="handleEnableLocation()">Aktifkan Lokasi</button>
+    </div>
+  </section>
+
+  <!-- Nearby Places Section -->
+  <section id="nearbySection" class="section container">
+    <div class="section-title">
+      <h2>🎯 Tempat Terdekat</h2>
+      <a href="/nearby.html" class="section-link">Lihat Semua →</a>
+    </div>
+    <div id="nearbyPlacesGrid" class="places-grid">
+      <!-- Loaded dynamically -->
+    </div>
+  </section>
+
+  <!-- Categories Section -->
+  <section class="section container">
+    <div class="section-title">
+      <h2>📂 Kategori</h2>
+    </div>
+    <div id="categoriesGrid" class="categories-grid">
+      <!-- Loaded dynamically -->
+    </div>
+  </section>
+
+  <!-- All Places Section -->
+  <section class="section container">
+    <div class="section-title">
+      <h2>🌟 Semua Tempat Wisata</h2>
+    </div>
+    <div id="allPlacesGrid" class="places-grid">
+      <!-- Loaded dynamically -->
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-content">
+        <p>© 2026 Nyari Tempat. Direktori Wisata Yogyakarta.</p>
+        <p>Dibuat dengan ❤️ di Yogyakarta</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/js/app.js"></script>
+</body>
+</html>
