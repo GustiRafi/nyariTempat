@@ -41,7 +41,7 @@ func (r *PlaceRepository) GetAll(page, limit int) ([]model.PlaceListItem, int64,
 	var places []model.PlaceListItem
 	for rows.Next() {
 		var p model.PlaceListItem
-		err := rows.Scan(&p.ID, &p.Nama, &p.Slug, &p.Category, &p.Province, 
+		err := rows.Scan(&p.ID, &p.Nama, &p.Slug, &p.Category, &p.Province,
 			&p.Latitude, &p.Longitude, &p.ImageURL)
 		if err != nil {
 			continue
@@ -329,4 +329,228 @@ func (r *PlaceRepository) GetCategories() ([]model.Category, error) {
 	}
 
 	return categories, nil
+}
+
+// ===== ADMIN CRUD METHODS =====
+
+// GetByID returns a place by ID (for admin, includes unpublished)
+func (r *PlaceRepository) GetByID(id int64) (*model.Place, error) {
+	var p model.Place
+	var categoryName sql.NullString
+
+	err := r.DB.QueryRow(`
+		SELECT p.id, p.nama, p.slug, p.category_id, COALESCE(c.name, '') as category_name,
+			p.address, p.maps_embed, p.description, p.facilities, p.ticket_price,
+			p.opening_hours, p.route, p.province, p.latitude, p.longitude,
+			p.is_published, p.created_at, p.updated_at
+		FROM places p
+		LEFT JOIN categories c ON p.category_id = c.id
+		WHERE p.id = $1
+	`, id).Scan(
+		&p.ID, &p.Nama, &p.Slug, &p.CategoryID, &categoryName,
+		&p.Address, &p.MapsEmbed, &p.Description, &p.Facilities, &p.TicketPrice,
+		&p.OpeningHours, &p.Route, &p.Province, &p.Latitude, &p.Longitude,
+		&p.IsPublished, &p.CreatedAt, &p.UpdatedAt,
+	)
+
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	if categoryName.Valid {
+		p.Category = &model.Category{Name: categoryName.String}
+	}
+
+	p.PrepareJSON()
+
+	images, err := r.GetPlaceImages(p.ID)
+	if err == nil {
+		p.Images = images
+	}
+
+	return &p, nil
+}
+
+// GetAllAdmin returns paginated list of all places (including unpublished)
+func (r *PlaceRepository) GetAllAdmin(page, limit int) ([]model.PlaceListItem, int64, error) {
+	offset := (page - 1) * limit
+
+	var total int64
+	err := r.DB.QueryRow(`SELECT COUNT(*) FROM places`).Scan(&total)
+	if err != nil {
+		return nil, 0, err
+	}
+
+	rows, err := r.DB.Query(`
+		SELECT p.id, p.nama, p.slug, COALESCE(c.name, '') as category, p.province, 
+			p.latitude, p.longitude, COALESCE(pi.image_url, '') as image_url
+		FROM places p
+		LEFT JOIN categories c ON p.category_id = c.id
+		LEFT JOIN place_images pi ON p.id = pi.place_id AND pi.is_primary = true
+		ORDER BY p.id DESC
+		LIMIT $1 OFFSET $2
+	`, limit, offset)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer rows.Close()
+
+	var places []model.PlaceListItem
+	for rows.Next() {
+		var p model.PlaceListItem
+		err := rows.Scan(&p.ID, &p.Nama, &p.Slug, &p.Category, &p.Province,
+			&p.Latitude, &p.Longitude, &p.ImageURL)
+		if err != nil {
+			continue
+		}
+		places = append(places, p)
+	}
+
+	return places, total, nil
+}
+
+// Create inserts a new place
+func (r *PlaceRepository) Create(req *model.CreatePlaceRequest) (*model.Place, error) {
+	slug := generateSlug(req.Nama)
+
+	var id int64
+	err := r.DB.QueryRow(`
+		INSERT INTO places (nama, slug, category_id, address, maps_embed, description, 
+			facilities, ticket_price, opening_hours, route, province, latitude, longitude, 
+			is_published, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, NOW(), NOW())
+		RETURNING id
+	`, req.Nama, slug, req.CategoryID, req.Address, req.MapsEmbed, req.Description,
+		req.Facilities, req.TicketPrice, req.OpeningHours, req.Route, req.Province,
+		req.Latitude, req.Longitude, req.IsPublished).Scan(&id)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return r.GetByID(id)
+}
+
+// Update updates a place
+func (r *PlaceRepository) Update(id int64, req *model.UpdatePlaceRequest) (*model.Place, error) {
+	place, err := r.GetByID(id)
+	if err != nil {
+		return nil, err
+	}
+	if place == nil {
+		return nil, fmt.Errorf("place not found")
+	}
+
+	// Update only provided fields
+	nama := place.Nama
+	if req.Nama != "" {
+		nama = req.Nama
+	}
+	slug := place.Slug
+	if req.Nama != "" {
+		slug = generateSlug(req.Nama)
+	}
+	categoryID := place.CategoryID
+	if req.CategoryID != 0 {
+		categoryID = req.CategoryID
+	}
+	address := place.AddressStr
+	if req.Address != "" {
+		address = req.Address
+	}
+	mapsEmbed := place.MapsEmbedStr
+	if req.MapsEmbed != "" {
+		mapsEmbed = req.MapsEmbed
+	}
+	description := place.DescriptionStr
+	if req.Description != "" {
+		description = req.Description
+	}
+	facilities := place.FacilitiesStr
+	if req.Facilities != "" {
+		facilities = req.Facilities
+	}
+	ticketPrice := place.TicketPriceStr
+	if req.TicketPrice != "" {
+		ticketPrice = req.TicketPrice
+	}
+	openingHours := place.OpeningHoursStr
+	if req.OpeningHours != "" {
+		openingHours = req.OpeningHours
+	}
+	route := place.RouteStr
+	if req.Route != "" {
+		route = req.Route
+	}
+	province := place.Province
+	if req.Province != "" {
+		province = req.Province
+	}
+	latitude := place.Latitude
+	if req.Latitude != 0 {
+		latitude = req.Latitude
+	}
+	longitude := place.Longitude
+	if req.Longitude != 0 {
+		longitude = req.Longitude
+	}
+	isPublished := place.IsPublished
+	if req.IsPublished != nil {
+		isPublished = *req.IsPublished
+	}
+
+	_, err = r.DB.Exec(`
+		UPDATE places SET 
+			nama = $1, slug = $2, category_id = $3, address = $4, maps_embed = $5,
+			description = $6, facilities = $7, ticket_price = $8, opening_hours = $9,
+			route = $10, province = $11, latitude = $12, longitude = $13, 
+			is_published = $14, updated_at = NOW()
+		WHERE id = $15
+	`, nama, slug, categoryID, address, mapsEmbed, description, facilities,
+		ticketPrice, openingHours, route, province, latitude, longitude, isPublished, id)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return r.GetByID(id)
+}
+
+// Delete removes a place by ID
+func (r *PlaceRepository) Delete(id int64) error {
+	// First delete related images
+	_, err := r.DB.Exec(`DELETE FROM place_images WHERE place_id = $1`, id)
+	if err != nil {
+		return err
+	}
+
+	// Then delete the place
+	result, err := r.DB.Exec(`DELETE FROM places WHERE id = $1`, id)
+	if err != nil {
+		return err
+	}
+
+	rowsAffected, _ := result.RowsAffected()
+	if rowsAffected == 0 {
+		return fmt.Errorf("place not found")
+	}
+
+	return nil
+}
+
+// generateSlug creates a URL-friendly slug from a name
+func generateSlug(name string) string {
+	slug := strings.ToLower(name)
+	slug = strings.ReplaceAll(slug, " ", "-")
+	// Remove special characters
+	var result strings.Builder
+	for _, r := range slug {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			result.WriteRune(r)
+		}
+	}
+	return result.String()
 }

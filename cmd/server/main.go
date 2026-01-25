@@ -15,10 +15,33 @@ func main() {
 	dbConn := db.Connect(cfg.DatabaseURL)
 	defer dbConn.Close()
 
-	repo := &repository.PlaceRepository{DB: dbConn}
-	svc := &service.PlaceService{Repo: repo}
-	h := &handler.PlaceHandler{Service: svc}
+	// Initialize repositories
+	placeRepo := &repository.PlaceRepository{DB: dbConn}
+	userRepo := &repository.UserRepository{DB: dbConn}
 
-	r := router.Setup(h)
+	// Initialize services
+	placeSvc := &service.PlaceService{Repo: placeRepo}
+	userSvc := &service.UserService{Repo: userRepo}
+	authSvc := &service.AuthService{
+		UserRepo:  userRepo,
+		JWTSecret: cfg.JWTSecret,
+	}
+
+	// Initialize handlers
+	placeHandler := &handler.PlaceHandler{Service: placeSvc}
+	authHandler := &handler.AuthHandler{AuthService: authSvc}
+	adminHandler := &handler.AdminHandler{
+		PlaceService: placeSvc,
+		UserService:  userSvc,
+	}
+
+	// Setup router with all handlers
+	handlers := &router.Handlers{
+		PlaceHandler: placeHandler,
+		AuthHandler:  authHandler,
+		AdminHandler: adminHandler,
+	}
+
+	r := router.Setup(handlers, cfg.JWTSecret)
 	r.Run(":8000")
 }

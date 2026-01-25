@@ -136,3 +136,58 @@ func (s *PlaceService) GetCategories() ([]model.Category, error) {
 func (s *PlaceService) ListPlaces() ([]model.Place, error) {
 	return s.Repo.GetPublished()
 }
+
+// ===== ADMIN CRUD METHODS =====
+
+// GetAllPlacesAdmin returns paginated list of all places (including unpublished)
+func (s *PlaceService) GetAllPlacesAdmin(page, limit int) (*model.PlaceListResponse, error) {
+	if page < 1 {
+		page = 1
+	}
+	if limit < 1 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+
+	places, total, err := s.Repo.GetAllAdmin(page, limit)
+	if err != nil {
+		return nil, err
+	}
+
+	totalPages := int(total) / limit
+	if int(total)%limit > 0 {
+		totalPages++
+	}
+
+	return &model.PlaceListResponse{
+		Data: places,
+		Meta: model.PaginationMeta{
+			Page:       page,
+			Limit:      limit,
+			Total:      total,
+			TotalPages: totalPages,
+		},
+	}, nil
+}
+
+// GetPlaceByIDAdmin returns a place by ID (for admin)
+func (s *PlaceService) GetPlaceByIDAdmin(id int64) (*model.Place, error) {
+	return s.Repo.GetByID(id)
+}
+
+// CreatePlace creates a new place
+func (s *PlaceService) CreatePlace(req *model.CreatePlaceRequest) (*model.Place, error) {
+	return s.Repo.Create(req)
+}
+
+// UpdatePlace updates a place
+func (s *PlaceService) UpdatePlace(id int64, req *model.UpdatePlaceRequest) (*model.Place, error) {
+	return s.Repo.Update(id, req)
+}
+
+// DeletePlace deletes a place
+func (s *PlaceService) DeletePlace(id int64) error {
+	return s.Repo.Delete(id)
+}
